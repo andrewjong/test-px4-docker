@@ -1,0 +1,39 @@
+version: '3.8'
+
+services:
+  px4-sitl:
+    image: px4io/px4-dev-simulation-focal:latest
+    container_name: px4-sitl
+    networks:
+      - mavlink-network
+    ports:
+      - "14540:14540/udp"  # MAVLink UDP port
+    command: >
+      bash -c "
+      cd /src/PX4-Autopilot &&
+      make px4_sitl gazebo_iris &&
+      ./build/px4_sitl_default/bin/px4 -d ./ROMFS/px4fmu_common -s etc/init.d-posix/rcS
+      "
+    environment:
+      - PX4_SIM_HOSTNAME=0.0.0.0
+      - HEADLESS=1
+
+  pymavlink-client:
+    image: python:3.9-slim
+    container_name: pymavlink-client
+    networks:
+      - mavlink-network
+    depends_on:
+      - px4-sitl
+    volumes:
+      - ./pymavlink_script.py:/app/pymavlink_script.py
+    working_dir: /app
+    command: >
+      bash -c "
+      pip install pymavlink &&
+      python pymavlink_script.py
+      "
+
+networks:
+  mavlink-network:
+    driver: bridge
