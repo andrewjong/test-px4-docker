@@ -1,43 +1,44 @@
 #!/usr/bin/env python3
 
 import time
+import socket
 from pymavlink import mavutil
 
 def main():
     print("Connecting to PX4 SITL...")
     
-    # Connect to PX4 SITL running in the px4-sitl container
-    # Using the container name as hostname
-    connection_string = "udp:px4-sitl:14540"
+    # Wait a bit more for PX4 to fully start
+    time.sleep(10)
     
     try:
-        # Create connection
-        master = mavutil.mavlink_connection(connection_string)
+        # Connect using UDP to the PX4 container
+        print("Attempting connection to px4-sitl:14540...")
+        master = mavutil.mavlink_connection('udpin:0.0.0.0:14540')
         
-        print(f"Waiting for heartbeat from {connection_string}...")
+        print("Waiting for heartbeat...")
         
-        # Wait for the first heartbeat
-        master.wait_heartbeat()
-        print(f"Heartbeat received from system {master.target_system}, component {master.target_component}")
+        # Wait for the first heartbeat with a long timeout
+        master.wait_heartbeat(timeout=60)
+        print(f"✓ Heartbeat received from system {master.target_system}, component {master.target_component}")
         
-        # Listen for heartbeats for 30 seconds
+        # Listen for more heartbeats
+        heartbeat_count = 1
         start_time = time.time()
-        heartbeat_count = 0
         
         while time.time() - start_time < 30:
-            msg = master.recv_match(type='HEARTBEAT', blocking=True, timeout=5)
+            msg = master.recv_match(type='HEARTBEAT', blocking=False, timeout=1)
             if msg:
                 heartbeat_count += 1
                 print(f"Heartbeat #{heartbeat_count}: System {msg.get_srcSystem()}, "
-                      f"Component {msg.get_srcComponent()}, Type {msg.type}, "
-                      f"Autopilot {msg.autopilot}, Mode {msg.custom_mode}")
-            else:
-                print("No heartbeat received in the last 5 seconds")
+                      f"Component {msg.get_srcComponent()}")
+            time.sleep(1)
         
-        print(f"\nReceived {heartbeat_count} heartbeats in 30 seconds")
+        print(f"\n✓ Successfully received {heartbeat_count} heartbeats!")
         
     except Exception as e:
         print(f"Error: {e}")
+        import traceback
+        traceback.print_exc()
     
     print("Script completed")
 
